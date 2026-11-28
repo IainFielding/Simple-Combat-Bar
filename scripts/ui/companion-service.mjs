@@ -238,9 +238,58 @@ export function schedulePlacement(combat) {
   queued.add(combat.id);
   setTimeout(() => {
     queued.delete(combat.id);
+    const ids = joined.get(combat.id);
+    joined.delete(combat.id);
     const live = game.combats.get(combat.id);
-    if ( live ) placeCompanions(live).catch(err => console.error(`${MODULE_ID} |`, err));
+    if ( !live ) return;
+    linkSummons(live, ids).then(() => placeCompanions(live)).catch(err => console.error(`${MODULE_ID} |`, err));
   }, 0);
+}
+
+/** Combatants that joined a combat since its last placement, by combat id (GM side). */
+const joined = new Map();
+
+/**
+ * A combatant joined a combat: place companions, and (with "Add Summons to Combat" on) link it to
+ * its summoner, or its summons to it, once the batch it came in with is all there. Active GM only.
+ * @param {Combatant} combatant
+ */
+export function combatantJoined(combatant) {
+  const combat = combatant?.combat;
+  if ( !combat || !game.users.activeGM?.isSelf ) return;
+  if ( settings().autoAddSummons ) {
+    if ( !joined.has(combat.id) ) joined.set(combat.id, new Set());
+    joined.get(combat.id).add(combatant.id);
+  }
+  schedulePlacement(combat);
+}
+
+/**
+ * Link summons that are in a combat with their summoner, where one of the two has just joined: a
+ * summon already on the map when the fight starts gets no token creation to add it by. Leaves alone
+ * anything already linked, and anyone with companions of their own (companions don't chain).
+ * @param {Combat} combat
+ * @param {Set<string>} [ids]  The combatants that joined.
+ */
+export async function linkSummons(combat, ids) {
+  if ( !ids?.size || !settings().autoAddSummons || !game.users.activeGM?.isSelf ) return;
+  const followed = followedIds(combat);
+  const free = c => c.actor && !followedId(flagsOf(c)) && !flagsOf(c).event;
+  const links = [];
+  for ( const pet of combat.turns ) {
+    if ( !free(pet) || followed.has(pet.id) ) continue;
+    const summoner = summonerOf(pet.actor);
+    if ( !summoner ) continue;
+    const owner = combat.turns.find(c => (c !== pet) && free(c) && (c.actor.uuid === summoner.uuid));
+    if ( owner && (ids.has(pet.id) || ids.has(owner.id)) ) links.push({ pet, owner });
+  }
+  // A summon that summoned (a pet that is someone's owner here) stays put: no chains.
+  const owners = new Set(links.map(l => l.owner.id));
+  const now = Date.now();
+  const updates = links.filter(l => !owners.has(l.pet.id)).map(({ pet, owner }, index) => ({
+    _id: pet.id, [`flags.${MODULE_ID}.follows`]: { id: owner.id, since: now + index }
+  }));
+  if ( updates.length ) await combat.updateEmbeddedDocuments("Combatant", updates, ownWrite());
 }
 
 /**

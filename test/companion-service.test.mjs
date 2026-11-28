@@ -5,7 +5,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installFoundryShims } from "./helpers/foundry-shims.mjs";
 import { MODULE_ID, invalidateSettings } from "../scripts/config.mjs";
-import { addSummon, followTargets, guardCompanionInitiative, handleFollowRequest, isCompanion, placeCompanions }
+import { addSummon, followTargets, guardCompanionInitiative, handleFollowRequest, isCompanion, linkSummons,
+  placeCompanions }
   from "../scripts/ui/companion-service.mjs";
 
 class Collection extends Map {
@@ -204,6 +205,35 @@ describe("addSummon", () => {
     expect(added.initiative).toBe(13.5);
     await addSummon(summonToken());
     expect(combat.createEmbeddedDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it("links a summon already in the combat when it or its summoner joins", async () => {
+    game.settings._values.autoAddSummons = true;
+    invalidateSettings();
+    const wolf = combat.combatants.get("wolf");
+    wolf.actor.flags = { dnd5e: { summon: { origin: "Item.call" } } };
+    await linkSummons(combat, new Set(["goblin"]));
+    expect(combat.updateEmbeddedDocuments).not.toHaveBeenCalled();
+    await linkSummons(combat, new Set(["aoth"]));
+    expect(wolf.flags[MODULE_ID].follows.id).toBe("aoth");
+    // Linked already: nothing more to do, whoever joins.
+    await linkSummons(combat, new Set(["wolf", "aoth"]));
+    expect(combat.updateEmbeddedDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't link summons on joining with the setting off, or chain them", async () => {
+    const wolf = combat.combatants.get("wolf");
+    wolf.actor.flags = { dnd5e: { summon: { origin: "Item.call" } } };
+    await linkSummons(combat, new Set(["wolf"]));
+    expect(combat.updateEmbeddedDocuments).not.toHaveBeenCalled();
+    game.settings._values.autoAddSummons = true;
+    invalidateSettings();
+    // Aoth is a summon too, of the wolf's: neither follows the other.
+    combat.combatants.get("aoth").actor.flags = { dnd5e: { summon: { origin: "Item.howl" } } };
+    globalThis.fromUuidSync = uuid => ({ "Item.call": { actor: { uuid: "Actor.aoth" } },
+      "Item.howl": { actor: { uuid: "Actor.wolf" } } })[uuid] ?? null;
+    await linkSummons(combat, new Set(["wolf"]));
+    expect(combat.updateEmbeddedDocuments).not.toHaveBeenCalled();
   });
 
   it("leaves alone a summon from someone not in the combat, or on another scene", async () => {
