@@ -105,16 +105,18 @@ const SUITES = {
   /**
    * Companions, for performance: each owner re-roll costs exactly one placement write, the bar
    * redraws a bounded number of times, nothing keeps writing afterwards, and the right-click
-   * candidate lookup stays cheap at 30 combatants.
+   * candidate lookup and the summon scan on joining both stay cheap at 30 combatants.
    */
   async companions(gm) {
     const r = await gm.eval(() => __scb.companionsPerf());
     const failures = [...r.failures];
     if ( r.flushesPerReroll > 3 ) failures.push(`${r.flushesPerReroll} bar flushes per re-roll (budget 3)`);
     if ( r.lookupMedianMs > 2 ) failures.push(`candidate lookup median ${r.lookupMedianMs}ms (budget 2ms)`);
+    if ( r.joinScanMedianMs > 2 ) failures.push(`summon join scan median ${r.joinScanMedianMs}ms (budget 2ms)`);
     const lines = [
       `writes per re-roll ${r.writesPerReroll}, flushes per re-roll ${r.flushesPerReroll} (${r.rerolls} re-rolls)`,
       `candidate lookup at 30 combatants: median ${r.lookupMedianMs}ms, max ${r.lookupMaxMs}ms`,
+      `summon join scan at 30 combatants: median ${r.joinScanMedianMs}ms, max ${r.joinScanMaxMs}ms, ${r.joinWrites} writes`,
       ...failures
     ];
     return { pass: !failures.length, failures, lines, metrics: r };

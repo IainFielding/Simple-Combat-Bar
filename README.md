@@ -68,7 +68,8 @@ Owner's Initiative…**. If only one character could be its owner, that's it; ot
 acts after. It then keeps its place right after them, even when they re-roll or swap, and its card
 shows their initiative and a paw. **Act on Own Initiative** undoes it. Players can do this for
 their own creatures; the GM can link anything to anyone. Turn on **Add Summons to Combat** and a
-creature summoned with D&D 5e's Summon activity joins the combat after its summoner by itself.
+creature summoned with D&D 5e's Summon activity joins the combat after its summoner by itself. A
+summon that's already on the map when a fight starts is linked to its summoner once both are in.
 
 ### Your Turn and Up Next
 A banner drops under the bar when your turn begins, and one turn earlier when you're the next to

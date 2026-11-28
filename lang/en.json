@@ -168,7 +168,7 @@
       },
       "autoAddSummons": {
         "name": "Add Summons to Combat",
-        "hint": "When a creature is summoned (with D&D 5e's Summon activity) by someone in a combat on the same scene, add it to that combat, acting right after its summoner."
+        "hint": "When a creature is summoned (with D&D 5e's Summon activity) by someone in a combat on the same scene, add it to that combat, acting right after its summoner. A summon added to a combat its summoner is in (or whose summoner joins later) acts right after them too."
       },
       "hideUnseenFirstRound": {
         "name": "Reveal Enemies as They Act",

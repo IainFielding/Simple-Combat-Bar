@@ -894,6 +894,31 @@ export async function companionsPerf() {
   Hooks.off("updateCombatant", idleId);
   if ( idle ) result.failures.push(`${idle} combatant writes after settling (a write loop)`);
 
+  // Joining: with "Add Summons to Combat" on, a batch joining makes the GM look for summons to link.
+  // Worst case, everyone just joined: time that scan, and nothing here is a summon, so no writes.
+  const wasOn = game.settings.get(MODULE_ID, "autoAddSummons");
+  await game.settings.set(MODULE_ID, "autoAddSummons", true);
+  let joinWrites = 0;
+  const joinId = Hooks.on("updateCombatant", () => joinWrites++);
+  try {
+    const everyone = new Set(combat.combatants.map(c => c.id));
+    const scan = [];
+    for ( let i = 0; i < 50; i++ ) {
+      const t0 = performance.now();
+      await service.linkSummons(combat, everyone);
+      scan.push(performance.now() - t0);
+    }
+    scan.sort((a, b) => a - b);
+    result.joinScanMedianMs = Number(scan[Math.floor(scan.length / 2)].toFixed(3));
+    result.joinScanMaxMs = Number(scan.at(-1).toFixed(3));
+    await settle(200);
+  } finally {
+    Hooks.off("updateCombatant", joinId);
+    await game.settings.set(MODULE_ID, "autoAddSummons", wasOn);
+  }
+  result.joinWrites = joinWrites;
+  if ( joinWrites ) result.failures.push(`${joinWrites} combatant writes from a join scan with no summons`);
+
   await cleanup();
   return result;
 }

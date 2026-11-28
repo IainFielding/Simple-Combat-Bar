@@ -16,6 +16,8 @@ All notable changes to Simple Combat Bar.
   its owner leaving the combat.
 - **Add Summons to Combat** setting, under Turns & Initiative. Off by default. Turn it on and a
   creature summoned with D&D 5e's Summon activity joins its summoner's combat, right after them.
+  A summon already on the map when a new combat starts acts right after its summoner too, once
+  both are in the combat, whichever joins first.
 - **Inspiration star.** A character's card shows a gold star while they have Heroic Inspiration
   (2024 rules) or Inspiration (2014 rules), for the GM and those who can see the character's sheet.
   Its tooltip says what it does under the rules in play: reroll any die (2024), or advantage on one
