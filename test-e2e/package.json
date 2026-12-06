@@ -12,6 +12,6 @@
     "perf": "node run.mjs playwright-combat playwright-ctd playwright-none --suites=timing"
   },
   "devDependencies": {
-    "playwright": "^1.65.1"
+    "playwright": "^1.65.2"
   }
 }
