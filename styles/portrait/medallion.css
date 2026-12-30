@@ -10,10 +10,11 @@
   border-width: 3px;
 }
 
+/* On the ring's lower edge. Placed from the top, as a member of a team run is stretched downwards. */
 .scb-root[data-style="medallion"] .scb-init {
   left: 50%;
-  bottom: calc(var(--scb-size) * 0.08 + 14px);
-  transform: translate(-50%, 50%);
+  top: calc(var(--scb-size) * var(--scb-card-scale, 1) * var(--scb-aspect));
+  transform: translate(-50%, -50%);
 }
 
 .scb-root[data-style="medallion"] .scb-roll {
