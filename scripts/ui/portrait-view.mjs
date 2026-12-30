@@ -31,12 +31,22 @@ export class PortraitView {
   model = null;
   /** @type {Record<string, HTMLElement>} */
   #slots = {};
+  /** @type {import("./thumbnails.mjs").Thumbnails|null} */
+  #thumbnails;
+  /** The original image this portrait shows, whether as itself or as its small copy. */
+  #art = null;
+  /** The `src` last set here. Anything else on the image was put there by another module. */
+  #shown = null;
+  /** Counts requests for a copy, so only the latest one's answer is used. */
+  #request = 0;
 
   /**
    * @param {string} id                                   Combatant id.
    * @param {{template: HTMLTemplateElement}} style
+   * @param {import("./thumbnails.mjs").Thumbnails|null} [thumbnails]  Small copies of the art.
    */
-  constructor(id, style) {
+  constructor(id, style, thumbnails = null) {
+    this.#thumbnails = thumbnails;
     const li = document.createElement("li");
     li.className = "scb-portrait";
     li.dataset.combatantId = id;
@@ -74,7 +84,9 @@ export class PortraitView {
       }
       switch ( field ) {
         case "img":
-          if ( this.#slots.img ) this.#slots.img.src = model.img || "icons/svg/mystery-man.svg";
+          this.#art = model.img || "icons/svg/mystery-man.svg";
+          this.#show(this.#thumbnails?.get(this.#art) ?? this.#art);
+          this.refreshArt();
           break;
         case "name":
           if ( this.#slots.name ) this.#slots.name.textContent = model.name;
@@ -114,6 +126,29 @@ export class PortraitView {
     if ( changed.some(f => f.startsWith("move")) ) this.#patchMovement(model);
     this.model = model;
     return changed;
+  }
+
+  /**
+   * Change to the art's small copy, at the size now wanted, once there is one. Until then the image
+   * stays as it is: the original, or a copy at the last size.
+   */
+  refreshArt() {
+    const src = this.#art;
+    if ( !this.#slots.img || !this.#thumbnails || !src ) return;
+    const request = ++this.#request;
+    this.#thumbnails.load(src).then(url => {
+      // The art, or the size wanted, may have changed since; or a renderPortrait listener may have
+      // put its own picture here, which is theirs to change.
+      if ( (request !== this.#request) || (this.#slots.img.getAttribute("src") !== this.#shown) ) return;
+      this.#show(url ?? src);
+    });
+  }
+
+  #show(url) {
+    const img = this.#slots.img;
+    if ( !img ) return;
+    if ( img.getAttribute("src") !== url ) img.src = url;
+    this.#shown = url;
   }
 
   #patchHP(model) {
@@ -250,6 +285,8 @@ export class PortraitView {
 
   /** Remove from the DOM. The bar drops its reference, so this is all the cleanup there is. */
   destroy() {
+    this.#art = null;
+    this.#request++;
     this.element.remove();
   }
 }

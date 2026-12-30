@@ -25,7 +25,7 @@ const api = game.modules.get("sogrom-simple-combat-bar")?.api;
 | `simpleCombatBar.ready` | `api` | During Foundry's `ready`, after the bar is created and bound. |
 | `simpleCombatBar.bind` | `bar, combat` | The bar starts showing a combat. |
 | `simpleCombatBar.unbind` | `bar, combat` | The bar stops showing a combat. |
-| `simpleCombatBar.renderPortrait` | `model, element, changed` | A portrait was created or patched. `changed` lists the model fields that changed. Add your own decorations to `element` here; patches never re-create it, so anything you add stays until the combatant leaves the bar, the portrait style changes, or the bar switches to another combat. |
+| `simpleCombatBar.renderPortrait` | `model, element, changed` | A portrait was created or patched. `changed` lists the model fields that changed. Add your own decorations to `element` here; patches never re-create it, so anything you add stays until the combatant leaves the bar, the portrait style changes, or the bar switches to another combat. The portrait's `<img>` may show a small copy of the art (a `blob:` URL); `model.img` is the original's path. If you change the image yourself, the bar leaves yours in place until the creature's art changes. |
 
 Hook names are part of the API. Renaming one is a breaking change, which is why the test suite
 asserts them literally.

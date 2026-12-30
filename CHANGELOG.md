@@ -2,6 +2,28 @@
 
 All notable changes to Simple Combat Bar.
 
+## 0.10.2
+
+### Changed
+
+- **Smooth turn changes with large art.** The bar shows a small copy of each portrait instead of
+  the full-size image, so 4K token and actor art no longer makes a turn change stutter. The original
+  shows until its copy is ready. Animated images still play.
+
+### Fixed
+
+- **Effect icons** on the acting creature's card are no longer covered by its movement this turn.
+- **Group turns with Fit to Width** show the shared frame behind the whole group, not only behind the
+  creature acting.
+- **Group turns** keep a companion's paw on its card, and with medallions each initiative number on
+  its medallion's edge.
+
+### For developers
+
+- A portrait's `<img>` may show a small copy (a `blob:` URL). In `simpleCombatBar.renderPortrait`,
+  `model.img` is still the original's path. If you set the image yourself there, the bar leaves
+  yours in place until the creature's art changes.
+
 ## 0.10.0
 
 ### New

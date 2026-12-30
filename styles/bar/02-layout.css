@@ -55,6 +55,9 @@
   min-width: 0;
   overflow: hidden;
   scroll-behavior: smooth;
+  /* The team runs' backplates sit behind the cards (z-index -1): behind the cards here, that is,
+     and not behind the bar's own background too. */
+  isolation: isolate;
 }
 
 /* Overflow "scroll": let the track scroll and fade its edges. */

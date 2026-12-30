@@ -26,6 +26,7 @@ import { PortraitView } from "./portrait-view.mjs";
 import { canPanTo, portraitMenuOptions } from "./portrait-menu.mjs";
 import { requestSwap, swapLabel, swapTargets } from "./swap-service.mjs";
 import { portraitStyle } from "./portrait-styles.mjs";
+import { Thumbnails } from "./thumbnails.mjs";
 import { buildTooltip } from "./tooltip.mjs";
 import { openEventDialog } from "./event-dialog.mjs";
 import { rememberEvent } from "../model/events.mjs";
@@ -41,6 +42,9 @@ const TOKEN_FIELDS = ["name", "texture", "disposition", "displayName", "hidden",
 
 /** Width of the next-round divider, in px. Sets `--scb-divider-width` for 02-layout.css. */
 const DIVIDER_WIDTH = 36;
+
+/** How much wider the current portrait is (`.is-current` in 03-portrait.css). */
+const CURRENT_SCALE = 1.18;
 
 /** Side padding of the track, in px. Must match `--scb-track-pad` in 02-layout.css. */
 const TRACK_PAD = 12;
@@ -134,6 +138,8 @@ export class CombatBar {
 
   /** @type {Map<string, PortraitView>} */
   #portraits = new Map();
+  /** Small copies of the portraits' art, kept from one combat to the next. */
+  #thumbnails = new Thumbnails();
   #divider;
   /** Elements the flush writes to every time, found once in #buildRoot. */
   #dividerRound;
@@ -202,6 +208,7 @@ export class CombatBar {
     if ( !combat ) return;
 
     this.combat = combat;
+    this.#thumbnails.recheck();
     this.#mount();
     const life = this.#bound = new Lifecycle();
     life.hook("updateCombat", (doc, changes) => this.#onUpdateCombat(doc, changes));
@@ -474,6 +481,7 @@ export class CombatBar {
     // would force the browser to lay the page out again mid-flush.
     const before = everything ? this.#positions() : null;
     const available = everything ? this.#availableWidth() : null;
+    if ( everything ) this.#sizeArt(cfg, style);
 
     const decimals = combat.turns.some(c => (c.initiative !== null) && !Number.isInteger(c.initiative))
       ? (CONFIG.Combat.initiative.decimals ?? 0) : 0;
@@ -493,7 +501,7 @@ export class CombatBar {
       let view = this.#portraits.get(item.id);
       const fresh = !view;
       if ( fresh ) {
-        view = new PortraitView(item.id, style);
+        view = new PortraitView(item.id, style, this.#thumbnails);
         this.#portraits.set(item.id, view);
         // Targets outlast a portrait: one drawn afresh picks its mark up again.
         view.element.classList.toggle("is-targeted", !!combatant.token?.object?.isTargeted);
@@ -643,6 +651,19 @@ export class CombatBar {
   }
 
   /**
+   * Ask for art copies big enough for the current card at the set size (autofit only shrinks it), on
+   * this screen. Portraits already up change over when the UI scale, zoom or screen calls for it.
+   */
+  #sizeArt(cfg, style) {
+    const host = this.root.parentElement;
+    const scale = host?.clientWidth ? (host.getBoundingClientRect().width / host.clientWidth) : 1;
+    const width = (Number(cfg.portraitSize) || DEFAULTS.portraitSize) * CURRENT_SCALE * scale
+      * (window.devicePixelRatio || 1);
+    if ( !this.#thumbnails.resize(width, style.aspect) ) return;
+    for ( const view of this.#portraits.values() ) view.refreshArt();
+  }
+
+  /**
    * The width the bar may take, centred as it is: core's middle column, narrowed so it stays clear
    * of the scene-name pill at the top left and the sidebar at the right. Those are measured on
    * screen, and #ui-middle is scaled by the UI scale setting, so screen px are converted back.
@@ -731,6 +752,7 @@ export class CombatBar {
    */
   #listen() {
     const life = this.#session;
+    life.add(() => this.#thumbnails.dispose());
     const root = this.root;
     life.listen(root, "click", event => this.#onClick(event));
     life.listen(root, "dblclick", event => this.#onDoubleClick(event));
@@ -781,7 +803,9 @@ export class CombatBar {
   /** Recompute sizes only (window or sidebar resized). */
   refreshSize() {
     if ( !this.combat ) return;
-    this.#autosize(settings(), portraitStyle(settings().portraitStyle));
+    const style = portraitStyle(settings().portraitStyle);
+    this.#sizeArt(settings(), style);
+    this.#autosize(settings(), style);
   }
 
   #portraitOf(event) {

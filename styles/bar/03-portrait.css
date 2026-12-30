@@ -44,7 +44,8 @@
 /* The current combatant grows in layout (wider, and taller through the frame's aspect ratio)
    rather than with a transform, so the track makes room for it and nothing is clipped. */
 .scb-root .scb-portrait.is-current {
-  width: calc(var(--scb-size) * 1.18);
+  --scb-card-scale: 1.18;
+  width: calc(var(--scb-size) * var(--scb-card-scale));
   z-index: 2;
 }
 
@@ -433,6 +434,12 @@
 }
 
 .scb-root .scb-move[hidden] { display: none; }
+
+/* The pill takes the effects' line, so on its card they sit on the line above. */
+.scb-root .scb-frame:has(.scb-move:not([hidden])) .scb-effects {
+  bottom: calc(24% + (max(10px, var(--scb-size) * 0.13) * 1.4) + 5px);
+}
+
 .scb-root .scb-move i { font-size: 0.8em; color: var(--scb-frame); }
 .scb-root .scb-move[data-state="dash"] { border-color: #d89b2b; color: #f0c75e; }
 .scb-root .scb-move[data-state="dash"] i { color: #d89b2b; }
@@ -661,18 +668,20 @@
 
 /* ---------------------------------------------------------------- companions
    A pet or summon acting right after its owner (companion-service.mjs): a small paw on the
-   card's lower left. The tooltip says whose. */
+   card's lower left. The tooltip says whose. Placed from the top by the card's own height: a member
+   of a team run is stretched to the track's, which leaves its bottom edge well below the card. */
 .scb-root .scb-portrait.is-companion::after {
   content: "\f1b0";
   position: absolute;
   z-index: 2;
+  --scb-paw: max(14px, calc(var(--scb-size) * 0.22));
   left: 3px;
-  bottom: 3px;
+  top: calc((var(--scb-size) * var(--scb-card-scale, 1) * var(--scb-aspect)) - (var(--scb-paw) * 0.75));
   display: flex;
   align-items: center;
   justify-content: center;
-  width: max(14px, calc(var(--scb-size) * 0.22));
-  height: max(14px, calc(var(--scb-size) * 0.22));
+  width: var(--scb-paw);
+  height: var(--scb-paw);
   border-radius: 50%;
   border: 1px solid var(--scb-side, var(--dnd5e-color-gold, #9f9275));
   background: rgba(10, 10, 12, 0.9);

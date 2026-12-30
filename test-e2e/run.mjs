@@ -7,8 +7,8 @@
  *   node run.mjs --iterations=20                      # longer churn for the lifecycle suite
  *
  * Suites: lifecycle, budget, timing, ordering, permissions, events, arrivals, trackers, settingsUi, responsive,
- * economy, legendary, groupTurns, swap, companions, effects, notices. The CTD world runs lifecycle, budget and timing only — the
- * others test behaviour that is ours. The control world (no combat UI module) runs timing only, so the
+ * economy, legendary, groupTurns, swap, companions, effects, notices, art. The CTD world runs lifecycle, budget, timing and
+ * art only — the others test behaviour that is ours. The control world (no combat UI module) runs timing and art only, so the
  * comparison can say what each module adds on top of Foundry and dnd5e themselves.
  *
  * The canvas stays off (`core.noCanvas`, set by lib/session.mjs): the bar lives in #ui-top and
@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODULE_ID, PLAYER_USER, WORLDS } from "./config.mjs";
+import { DATA_DIR, MODULE_ID, PLAYER_USER, WORLDS } from "./config.mjs";
 import { startFoundry } from "./lib/server.mjs";
 import { Session } from "./lib/session.mjs";
 
@@ -28,7 +28,11 @@ const argv = process.argv.slice(2);
 const option = (name, fallback) => argv.find(a => a.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const worlds = argv.filter(a => !a.startsWith("--"));
 if ( !worlds.length ) worlds.push("playwright-combat");
-const wanted = option("suites", "lifecycle,budget,timing,ordering,permissions,events,arrivals,trackers,settingsUi,responsive,economy,legendary,groupTurns,swap,companions,movement,effects,notices").split(",");
+const wanted = option("suites", "lifecycle,budget,timing,ordering,permissions,events,arrivals,trackers,settingsUi,responsive,economy,legendary,groupTurns,swap,companions,movement,effects,notices,art").split(",");
+// Last: it replaces the session with one that draws on the GPU.
+wanted.sort((a, b) => (a === "art") - (b === "art"));
+/** `--originals`: run the art suite with small copies impossible, to see what they save. */
+const originals = argv.includes("--originals");
 const iterations = Number(option("iterations", 10));
 
 /** Suites that only make sense for this module. */
@@ -226,6 +230,42 @@ const SUITES = {
       }
     }
     return { pass: true, sizes: out, lines };
+  },
+
+  /**
+   * Turn changes with twelve creatures that each have a 4096px image: how much full-size art the
+   * browser decodes, and the longest gap between frames. Drawn on the GPU, unlike the other suites.
+   * Ours may not decode any full-size art once the bar has settled.
+   */
+  async art(session, subject, worldId) {
+    const urls = await artFiles(session, worldId);
+    const turns = 24;
+    let setup;
+    let gaps;
+    try {
+      const load = await session.imageDecodes(async () => {
+        setup = await session.eval(u => __scb.artSetup(u), urls);
+      });
+      const turn = await session.imageDecodes(async () => {
+        gaps = await session.eval(n => __scb.artTurns(n), turns);
+      });
+      const r = { ...setup, loadDecodeMs: load.ms, turns, bigDecodes: turn.big, decodeMsPerTurn: turn.ms / turns,
+        frameMedian: median(gaps), frameWorst: Math.max(...gaps) };
+      const failures = [];
+      if ( (subject === "scb") && !originals ) {
+        if ( r.copies !== urls.length ) failures.push(`${r.copies} of ${urls.length} cards show a small copy`);
+        if ( r.bigDecodes ) failures.push(`${r.bigDecodes} full-size decodes during turn changes (budget 0)`);
+      }
+      return { pass: !failures.length, failures, ...r, lines: [
+        `${r.cards} cards, ${r.copies} showing small copies`,
+        `loading: ${ms(r.loadDecodeMs)}ms decoding (all threads), longest main-thread task ${ms(r.longestTask)}ms`,
+        `${turns} turns: ${r.bigDecodes} full-size decodes, ${ms(r.decodeMsPerTurn)}ms decoding per turn, `
+          + `longest frame gap ${ms(r.frameMedian)}ms median, ${ms(r.frameWorst)}ms worst`,
+        ...failures
+      ] };
+    } finally {
+      await session.eval(() => __scb.artTeardown());
+    }
   },
 
   async ordering(session) {
@@ -867,6 +907,19 @@ const SUITES = {
   }
 };
 
+/** The art suite's images, drawn once into the (disposable) test world's own folder. */
+async function artFiles(session, worldId) {
+  const dir = path.join(DATA_DIR, "worlds", worldId, "perf-art");
+  fs.mkdirSync(dir, { recursive: true });
+  const urls = [];
+  for ( let i = 0; i < 12; i++ ) {
+    const file = path.join(dir, `${i}.webp`);
+    if ( !fs.existsSync(file) ) fs.writeFileSync(file, Buffer.from(await session.eval(n => __scb.drawArt(n), i), "base64"));
+    urls.push(`worlds/${worldId}/perf-art/${i}.webp`);
+  }
+  return urls;
+}
+
 /** Side-by-side lifecycle, budget and timing numbers for the subjects. */
 function compare(scb, ctd, none) {
   console.log("\n=== Simple Combat Bar vs combat-tracker-dock ===");
@@ -887,6 +940,13 @@ function compare(scb, ctd, none) {
     for ( const k of ["rollBatch", "rollEach", "damage", "nextTurn", "tenTurns"] ) {
       row(`elements created: ${k}`, scb.budget[k].created, ctd.budget[k].created, String);
     }
+  }
+  if ( scb.art?.turns && ctd.art?.turns ) {
+    console.log("\n  Twelve 4096px portraits");
+    for ( const [label, key, fmt] of [["full-size decodes over the turns", "bigDecodes", String],
+      ["decoding per turn, ms", "decodeMsPerTurn", ms], ["frame gap per turn, median ms", "frameMedian", ms],
+      ["frame gap, worst ms", "frameWorst", ms], ["loading: decoding, ms", "loadDecodeMs", ms],
+      ["loading: longest task, ms", "longestTask", ms]] ) row(label, scb.art[key], ctd.art[key], fmt);
   }
   if ( scb.timing?.sizes && ctd.timing?.sizes ) {
     const base = none?.timing?.sizes;
@@ -935,16 +995,24 @@ for ( const worldId of worlds ) {
   console.log(`\n=== ${spec.title} (${spec.subject}) ===`);
   const server = await startFoundry(worldId);
   let gm;
+  const earlierLog = [];
   try {
-    gm = await Session.open();
+    const artOnly = wanted.every(suite => suite === "art");
+    gm = await Session.open({ gpu: artOnly, originals: artOnly && originals });
     await loadSuites(gm);
     const report = results[worldId] = { subject: spec.subject };
     for ( const suite of wanted ) {
       if ( SCB_ONLY.has(suite) && (spec.subject !== "scb") ) continue;
-      if ( (spec.subject === "none") && (suite !== "timing") ) continue;
+      if ( (spec.subject === "none") && !["timing", "art"].includes(suite) ) continue;
       const started = Date.now();
       try {
-        const outcome = await SUITES[suite](gm, spec.subject);
+        if ( (suite === "art") && !artOnly ) {
+          earlierLog.push(...gm.consoleLog);
+          await gm.close({ shutDownWorld: false });
+          gm = await Session.open({ gpu: true, originals });
+          await loadSuites(gm);
+        }
+        const outcome = await SUITES[suite](gm, spec.subject, worldId);
         report[suite] = outcome;
         const ok = outcome.pass !== false;
         if ( !ok ) failed = true;
@@ -956,7 +1024,7 @@ for ( const worldId of worlds ) {
         console.log(`  FAIL  ${suite}: ${err.message}\n${gm.tail(30)}`);
       }
     }
-    const pageErrors = gm.consoleLog.filter(l => /\[pageerror\]|\[unhandledrejection\]/.test(l)
+    const pageErrors = [...earlierLog, ...gm.consoleLog].filter(l => /\[pageerror\]|\[unhandledrejection\]/.test(l)
       && l.includes(MODULE_ID));
     if ( pageErrors.length ) {
       failed = true;

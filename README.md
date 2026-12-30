@@ -6,7 +6,7 @@ already gone this round. Portraits fill with red as creatures are hurt, your act
 your card, and players only ever see as much of an enemy as you allow.
 
 
-![The combat bar mid-fight](docs/screenshots/gm.png)
+![A red dragon fight in Foundry, with the combat bar across the top of the screen](docs/screenshots/gm.webp)
 
 ## The Bar
 
@@ -31,7 +31,7 @@ Players see a combat as soon as it exists, so they can roll initiative before it
   them. A hidden initiative leaves no badge on the portrait.
 - **Enemies can be revealed as they act**, so players don't see the whole enemy side in round one.
 
-![The same fight, from a player's view](docs/screenshots/player.png)
+![The same fight, from a player's view](docs/screenshots/player.webp)
 
 ## Turn Tools
 
@@ -77,7 +77,7 @@ act. Each player chooses a small banner, a large one or none, in **My Turn** in 
 settings. The GM gets one only for a character assigned to them. The bar adds no sound of its own:
 for that, choose a Combat Theme in the Combat Tracker's settings.
 
-![The Your Turn banner](docs/screenshots/your-turn.png)
+![The Your Turn banner](docs/screenshots/your-turn.webp)
 
 ### On Your Turn
 Also in **My Turn**, and off until you turn them on: move the view to your token when your turn
@@ -89,7 +89,7 @@ Right-click a portrait and choose **Target**, or hover it and press Foundry's Ta
 Hold Shift to add to the targets you already have. Your targets carry a reticle on their portraits,
 and you can only target a creature you can see on the map.
 
-![Two enemies targeted from the bar](docs/screenshots/targeting.png)
+![Two enemies targeted from the bar](docs/screenshots/targeting.webp)
 
 ### Group Turns
 Optional, and off by default. With **Group Turns** set to *Shared frame (group turns)*, allies (or
@@ -98,11 +98,15 @@ enemies) next to each other in the initiative order share one turn, as in Baldur
 - Any of them can act, in any order: click your waiting teammate's portrait to act with them now.
 - Each ends their own part with End Turn, and the turn moves on once all of them are done.
 
+![Four heroes and a wolf sharing one group turn](docs/screenshots/group-turn.webp)
+
 ### Add Event
 Put timed events into the initiative order: a collapsing ceiling, reinforcements arriving, a spell
 running out. Give it a name, an initiative (19.5 slots it between two combatants), a duration in
 rounds, and an image. It counts down on its card and is removed when its time is up, with a
 whisper to the GM. Your recent events are kept as one-click presets.
+
+![The Add Event window](docs/screenshots/event-dialog.webp)
 
 ### Late Arrivals
 Some things join a fight part-way through, like a Death Tyrant bursting out of the canal on
@@ -135,7 +139,7 @@ losing ties), then right-click its portrait and choose **Arrives in Round…**.
 Hover a portrait for the details: hit points, armor class, speed, spell DC, passive Perception,
 and every effect with its time left and its description. You choose which values the tooltip shows.
 
-![The hover tooltip](docs/screenshots/tooltip.png)
+![The hover tooltip](docs/screenshots/tooltip.webp)
 
 ## GM Controls
 
@@ -146,7 +150,7 @@ ping or pan to its token, re-roll or clear its initiative, hide it, mark it defe
 
 Before the fight starts, the **✕** above Start Combat cancels the combat instead.
 
-![Rolling initiative, before the fight starts](docs/screenshots/initiative.png)
+![Rolling initiative, before the fight starts](docs/screenshots/initiative.webp)
 
 Keyboard: **Shift+M** ends the turn and **Shift+N** goes back one (GM). **Toggle Combat Bar** shows
 or hides the bar for you alone; it has no key until you give it one in Configure Controls.
@@ -170,9 +174,11 @@ buttons above it:
   (moving the view, clearing targets; selecting the acting token for the GM).
 - **Configure Trackers**: the second bar and the tooltip's values.
 
-![The settings list and its submenus](docs/screenshots/settings.png)
+![The settings list and its submenus](docs/screenshots/settings.webp)
 
-![The My Turn window](docs/screenshots/my-turn.png)
+![The My Turn window](docs/screenshots/my-turn.webp)
+
+![The Configure Trackers window](docs/screenshots/trackers.webp)
 
 Turn on **XP Summary When Combat Ends** and ending a combat whispers the GM a card listing the
 defeated enemies and their total XP, with dnd5e's Award button to hand it out (the same as typing
