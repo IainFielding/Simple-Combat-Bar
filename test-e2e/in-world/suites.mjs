@@ -3,7 +3,7 @@
  * JSON; `run.mjs` does whatever needs the DevTools protocol (heap, listener counts) around them.
  */
 
-import { MODULE_ID, cleanup, damage, freshCombat, settle } from "./fixtures.mjs";
+import { MODULE_ID, cleanup, damage, freshCombat, monsters, party, settle } from "./fixtures.mjs";
 import { countCreated, domCount, hookCount, hookTable, portraitCount } from "./metrics.mjs";
 
 const api = () => game.modules.get(MODULE_ID)?.api ?? null;
@@ -173,6 +173,85 @@ export async function timingStep(name) {
 export async function timingTeardown() {
   delete globalThis.__scbTiming;
   await cleanup();
+}
+
+/* -------------------------------------------- */
+/*  Large art                                   */
+/* -------------------------------------------- */
+
+const ART_ALLIES = 4;
+const ART_ENEMIES = 8;
+
+/** One 4096px WebP as base64: a different picture for each index. */
+export async function drawArt(index) {
+  const size = 4096;
+  const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+  const ctx = canvas.getContext("2d");
+  for ( let i = 0; i < 900; i++ ) {
+    const r = k => Math.abs(Math.sin((index * 1000) + (i * 7) + k));
+    ctx.fillStyle = `hsla(${(index * 30) + (r(1) * 90)}, 60%, ${r(2) * 80}%, 0.5)`;
+    ctx.beginPath();
+    ctx.ellipse(r(3) * size, r(4) * size, (r(5) * size) / 8, (r(6) * size) / 14, r(7) * 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return canvas.toDataURL("image/webp", 0.9).split(",")[1];
+}
+
+/** Put the fixture actors' own art back. Also undoes a run that was killed half way. */
+export async function restoreArt() {
+  const updates = game.actors.filter(a => a.flags.world?.scbArt).map(a => ({ _id: a.id,
+    img: a.flags.world.scbArt.img, "prototypeToken.texture.src": a.flags.world.scbArt.token,
+    "flags.world.scbArt": null }));
+  if ( updates.length ) await Actor.updateDocuments(updates);
+}
+
+/** A started combat of 12 in which every creature has its own large image; resolves once it settles. */
+export async function artSetup(urls) {
+  await restoreArt();
+  const actors = [...party(ART_ALLIES), ...monsters(ART_ENEMIES)];
+  if ( new Set(actors).size !== urls.length ) throw new Error(`${new Set(actors).size} fixture actors for ${urls.length} images`);
+  await Actor.updateDocuments(actors.map((a, i) => ({ _id: a.id, img: urls[i], "prototypeToken.texture.src": urls[i],
+    "flags.world.scbArt": { img: a.img, token: a.prototypeToken.texture.src } })));
+
+  const long = [];
+  const observer = new PerformanceObserver(list => long.push(...list.getEntries().map(e => e.duration)));
+  observer.observe({ type: "longtask" });
+  await freshCombat({ allies: ART_ALLIES, enemies: ART_ENEMIES });
+  // Both bars swap small copies in as object URLs. Without copies, this waits out its limit.
+  const shown = () => [...document.querySelectorAll(".scb-img, .combatant-wrapper")]
+    .map(el => el.getAttribute("src") ?? el.style.backgroundImage);
+  const until = performance.now() + 8000;
+  while ( (performance.now() < until) && !shown().every(s => s.includes("blob:")) ) await settle(50);
+  await settle(1500);
+  observer.disconnect();
+  return { cards: shown().length, copies: shown().filter(s => s.includes("blob:")).length,
+    longestTask: Math.max(0, ...long) };
+}
+
+/** Advance turns, returning the longest gap between frames in each, in ms. */
+export async function artTurns(count) {
+  const gaps = [];
+  for ( let i = 0; i < count; i++ ) {
+    let worst = 0;
+    let last = performance.now();
+    let running = true;
+    const frame = now => {
+      worst = Math.max(worst, now - last);
+      last = now;
+      if ( running ) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    await game.combat.nextTurn();
+    await settle(400);
+    running = false;
+    gaps.push(worst);
+  }
+  return gaps;
+}
+
+export async function artTeardown() {
+  await cleanup();
+  await restoreArt();
 }
 
 /** The bar's DOM order after each turn, against what the model says it should be. */

@@ -8,8 +8,8 @@
     "provision": "node provision.mjs",
     "test": "node run.mjs playwright-combat",
     "test:ctd": "node run.mjs playwright-ctd",
-    "compare": "node run.mjs playwright-combat playwright-ctd playwright-none --suites=lifecycle,budget,timing",
-    "perf": "node run.mjs playwright-combat playwright-ctd playwright-none --suites=timing"
+    "compare": "node run.mjs playwright-combat playwright-ctd playwright-none --suites=lifecycle,budget,timing,art",
+    "perf": "node run.mjs playwright-combat playwright-ctd playwright-none --suites=timing,art"
   },
   "devDependencies": {
     "playwright": "^1.65.2"

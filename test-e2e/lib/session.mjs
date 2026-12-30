@@ -32,13 +32,18 @@ export class Session {
    *   equivalence suite, which never looks at the screen; `screenshots.mjs` overrides it.
    * @param {number} [options.deviceScaleFactor]  Pixel ratio. 2 renders at twice the resolution,
    *   which is what makes a captured screenshot legible on a high-DPI display.
+   * @param {boolean} [options.gpu]   Draw the page with the real GPU, as a player's browser does. The
+   *   art suite needs it: software rendering decodes and caches images differently.
+   * @param {boolean} [options.originals]  Hide OffscreenCanvas, so neither bar can shrink its art.
    * @returns {Promise<Session>}
    */
   static async open({ viewport = { width: 1600, height: 1000 }, deviceScaleFactor = 1,
-    canvas = false, user = GM_USER } = {}) {
+    canvas = false, user = GM_USER, gpu = false, originals = false } = {}) {
     const browser = await chromium.launch({
       headless: !HEADED,
-      args: [
+      // The full browser: Playwright's default headless shell has no GPU support.
+      ...(gpu ? { channel: "chromium" } : {}),
+      args: gpu ? ["--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--mute-audio"] : [
         // Foundry leans on WebGL for the canvas; SwiftShader keeps it working headlessly. Kept even
         // though `core.noCanvas` is set below, because `HEADED=1` and `screenshots.mjs` can turn the
         // canvas back on.
@@ -80,6 +85,7 @@ export class Session {
     // fresh Playwright context starts empty every run. `addInitScript` runs before page scripts on
     // every navigation, which is early enough for `requiresReload` to be moot. The value is the
     // cleaned JSON Foundry itself writes (`storage.setItem(key, json)`), i.e. the string "true".
+    if ( originals ) await page.addInitScript(() => { delete globalThis.OffscreenCanvas; });
     if ( !canvas ) {
       await page.addInitScript(() => {
         try { window.localStorage.setItem("core.noCanvas", "true"); } catch { /* storage blocked */ }
@@ -229,6 +235,26 @@ export class Session {
     return { script: m.ScriptDuration * 1000, style: m.RecalcStyleDuration * 1000,
       layout: m.LayoutDuration * 1000, task: m.TaskDuration * 1000,
       styleCount: m.RecalcStyleCount, layoutCount: m.LayoutCount };
+  }
+
+  /**
+   * Record image decoding while `fn` runs, on every thread.
+   * @param {() => Promise<void>} fn
+   * @returns {Promise<{decodes: number, big: number, ms: number}>}  `big` counts decodes over 10ms:
+   *   full-size art, which an icon or a card-sized copy never takes.
+   */
+  async imageDecodes(fn) {
+    await this.browser.startTracing(this.page, { categories: ["disabled-by-default-devtools.timeline"] });
+    let trace;
+    try {
+      await fn();
+    } finally {
+      trace = await this.browser.stopTracing();
+    }
+    const events = JSON.parse(trace.toString()).traceEvents
+      .filter(e => (e.name === "Decode Image") && (e.ph === "X"));
+    return { decodes: events.length, big: events.filter(e => e.dur > 10_000).length,
+      ms: events.reduce((n, e) => n + (e.dur ?? 0), 0) / 1000 };
   }
 
   /**

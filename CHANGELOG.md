@@ -2,6 +2,20 @@
 
 All notable changes to Simple Combat Bar.
 
+## 0.10.2
+
+### Changed
+
+- **Smooth turn changes with large art.** The bar shows a small copy of each portrait instead of
+  the full-size image, so 4K token and actor art no longer makes a turn change stutter. The original
+  shows until its copy is ready. Animated images still play.
+
+### For developers
+
+- A portrait's `<img>` may show a small copy (a `blob:` URL). In `simpleCombatBar.renderPortrait`,
+  `model.img` is still the original's path. If you set the image yourself there, the bar leaves
+  yours in place until the creature's art changes.
+
 ## 0.10.0
 
 ### New
