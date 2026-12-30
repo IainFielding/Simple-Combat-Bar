@@ -9,6 +9,9 @@
 # installed, delete this workflow rather than running both — two checks reporting the same
 # failure is just noise in the PR.
 #
+# Dependabot signs off with a different address from the one it authors with, so its own sign-off
+# is accepted on its own commits. Everyone else's must match exactly.
+#
 # Merge commits are skipped: GitHub's "Update branch" button creates them and there is no
 # way for a contributor to sign them off.
 name: DCO
@@ -39,6 +42,9 @@ jobs:
             author_email=$(git log -1 --format=%ae "$sha")
             subject=$(git log -1 --format=%s "$sha")
             expected="Signed-off-by: $author_name <$author_email>"
+            if [ "$author_name <$author_email>" = "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>" ]; then
+              expected="Signed-off-by: dependabot[bot] <support@github.com>"
+            fi
 
             # Case-insensitive literal match. Done with `case` rather than `grep -iF`:
             # the trailer contains an email address, whose dots and plus signs would be
